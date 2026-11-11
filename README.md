@@ -802,3 +802,5 @@ MIT
 CAD raster-icon paths are stored once per distinct image/size in a block and reused through INSERT entities. This avoids duplicating bitmap-derived geometry in large diagrams and keeps single-file exports self-contained.
 
 CAD writers require the published `@node-projects/acad-ts` 3.8.0 or later compatible release. The lockfile resolves the official npm package; no local reader archive is required.
+
+Native controls can be exported from same-origin iframe documents with `convertFormControls: true`. Meter and progress controls use portable vector tracks and value bars; browser UA-shadow themes are not copied. Clipped text retains browser-measured visual wrapping and transformed fragments.

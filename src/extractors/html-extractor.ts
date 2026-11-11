@@ -192,10 +192,9 @@ function extractTextNode(
   const hasLineClamp = lineClamp.lines > 0 && parentStyle.overflow === "hidden";
   const isMultilineClamp = hasLineClamp && lineClamp.lines > 1;
 
-  // For overflow:hidden containers, treat as a single line unless the browser is
-  // exposing a multi-line clamp via -webkit-line-clamp.
+  // Overflow clips the measured fragments; it does not suppress browser line wrapping.
   const isOverflowHidden = parentStyle.overflow === "hidden";
-  const effectiveLineCount = isOverflowHidden && !hasLineClamp ? 1 : allQuads.length;
+  const effectiveLineCount = allQuads.length;
 
   // Split text into per-line segments
   const lineTexts =
@@ -394,7 +393,7 @@ function getRenderableCharacterCenters(textNode: Text): Point[] {
   if (!text) return [];
 
   const centers: Point[] = [];
-  const range = document.createRange();
+  const range = textNode.ownerDocument.createRange();
 
   for (let index = 0; index < text.length; index++) {
     try {
@@ -500,7 +499,7 @@ function getRenderedCollapsedBoundaryWhitespace(
     return { leading: false, trailing: false };
   }
 
-  const range = document.createRange();
+  const range = textNode.ownerDocument.createRange();
   let leading = false;
   let trailing = false;
 
@@ -1053,7 +1052,7 @@ function splitTextByLines(textNode: Text, expectedLines: number): string[] {
   const sourceLines = splitPreformattedTextBySourceLines(textNode, expectedLines);
   if (sourceLines) return sourceLines;
 
-  const range = document.createRange();
+  const range = textNode.ownerDocument.createRange();
   const lines: string[] = [];
   let lineStart = 0;
   let prevTop: number | null = null;

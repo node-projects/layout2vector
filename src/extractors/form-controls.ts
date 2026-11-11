@@ -56,22 +56,23 @@ export function extractFormControlGeometry(
   if (!options.convertFormControls) return null;
 
   const el = node.element;
-  if (!(el instanceof HTMLElement)) return null;
+  const realm = el.ownerDocument.defaultView;
+  if (!realm || !(el instanceof realm.HTMLElement)) return null;
   if (shouldSkipFormControlDescendant(el, options)) return [];
 
-  if (el instanceof HTMLTextAreaElement) {
+  if (el instanceof realm.HTMLTextAreaElement) {
     return extractTextAreaGeometry(el, node, globalIndex);
   }
-  if (el instanceof HTMLSelectElement) {
+  if (el instanceof realm.HTMLSelectElement) {
     return extractSelectGeometry(el, node, globalIndex);
   }
-  if (el instanceof HTMLProgressElement) {
+  if (el instanceof realm.HTMLProgressElement) {
     return extractProgressGeometry(el, node, globalIndex);
   }
-  if (el instanceof HTMLMeterElement) {
+  if (el instanceof realm.HTMLMeterElement) {
     return extractMeterGeometry(el, node, globalIndex);
   }
-  if (el instanceof HTMLInputElement) {
+  if (el instanceof realm.HTMLInputElement) {
     return extractInputGeometry(el, node, globalIndex);
   }
 
