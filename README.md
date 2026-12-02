@@ -559,7 +559,7 @@ When `fontAssets` is provided, `PDFWriter` automatically registers collected TTF
 - Polylines → paths with fill/stroke operators
 - Rounded rectangles → Bézier-approximated rounded rect paths
 - Gradients → PDF shading objects (axial for `linear-gradient`, radial for `radial-gradient`) plus repeating stop expansion for linear/radial gradients, and sector-based fallback rendering for conic gradients (including repeating conic)
-- Text → PDF text operators with standard font mapping (Helvetica, Times, Courier families)
+- Text → PDF text operators with standard font mapping (Helvetica, Times, Courier families). When an embedded font is unavailable, standard text uses WinAnsi where possible and Adobe Symbol for its additional Unicode characters.
 - Fill/stroke mode automatically determined from style (fill only, stroke only, or both)
 - Opacity → PDF ExtGState transparency
 - Transparent elements are skipped

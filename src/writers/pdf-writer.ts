@@ -34,6 +34,7 @@ import { parseTTF, type ParsedTTF } from "../ttf-parser.js";
 import type { Point, Quad, Style, Writer } from "../types.js";
 import { roundedQuadPath } from "../geometry.js";
 import { isAxisAlignedRect } from "./shared/writer-utils.js";
+import { adobeSymbolEncoding } from "./shared/pdf-symbol-encoding.js";
 
 // ── Shared helpers ──────────────────────────────────────────────────
 
@@ -212,6 +213,11 @@ const unicodeToWinAnsi: Record<number, number> = {
   0x0178: 0x9F, // Ÿ
 };
 
+function getWinAnsiByte(code: number): number | undefined {
+  if (code < 0x80 || (code >= 0xA0 && code <= 0xFF)) return code;
+  return unicodeToWinAnsi[code];
+}
+
 /**
  * Escape a text string for use in a PDF content stream `( )`.
  * Encodes non-ASCII characters as WinAnsiEncoding octal escapes
@@ -230,11 +236,7 @@ function escapePdfText(text: string): string {
       out += ch;
     } else {
       // Non-ASCII — encode as WinAnsi octal escape
-      let winByte = unicodeToWinAnsi[code];
-      if (winByte === undefined && code >= 0xA0 && code <= 0xFF) {
-        // Latin-1 supplement: WinAnsi matches Unicode
-        winByte = code;
-      }
+      const winByte = getWinAnsiByte(code);
       if (winByte !== undefined) {
         out += "\\" + winByte.toString(8).padStart(3, "0");
       } else {
@@ -253,11 +255,7 @@ function escapePdfText(text: string): string {
  */
 function needsUnicodeFont(text: string): boolean {
   for (const ch of text) {
-    const code = ch.codePointAt(0)!;
-    if (code < 0x80) continue; // ASCII is fine
-    if (unicodeToWinAnsi[code] !== undefined) continue; // mapped
-    if (code >= 0xA0 && code <= 0xFF) continue; // Latin-1 supplement
-    return true; // not encodable in WinAnsi
+    if (getWinAnsiByte(ch.codePointAt(0)!) === undefined) return true;
   }
   return false;
 }
@@ -287,6 +285,12 @@ function escapePdfSymbolic(text: string): string {
   }
   return out;
 }
+
+// Adobe Symbol glyphs used when a standard text font lacks these characters.
+const pdfSymbolBytes = new Map(adobeSymbolEncoding
+  .filter(([code]) => getWinAnsiByte(code) === undefined)
+  .map(([code, byte]) => [String.fromCodePoint(code), byte.toString(16).padStart(2, "0")]));
+const pdfSymbolRuns = new RegExp(`([${[...pdfSymbolBytes.keys()].join("")}]+)`, "u");
 
 /** Decode a data URL to raw bytes and MIME type. */
 function decodeDataUrl(dataUrl: string): { data: Uint8Array; mimeType: string } | null {
@@ -2194,16 +2198,29 @@ export class PDFWriter implements Writer<PdfDocument> {
       this.ops.push(`${pn(bx)} ${pn(by)} Td`);
     }
 
-    const escaped = this.isCustomFont(pdfFontName)
-      ? this.encodeCustomText(text, pdfFontName)
-      : this.isSymbolicFont(pdfFontName) ? escapePdfSymbolic(text) : escapePdfText(text);
-
     const customData = this.getCustomFontData(pdfFontName);
-    if (this.isCustomFont(pdfFontName) && customData && !customData.isSymbolFont) {
+    if (customData && !customData.isSymbolFont) {
       // CID font: use hex string <...>
-      this.ops.push(`<${escaped}> Tj`);
+      this.ops.push(`<${this.encodeCustomText(text, pdfFontName)}> Tj`);
+    } else if (customData) {
+      this.ops.push(`(${this.encodeCustomText(text, pdfFontName)}) Tj`);
+    } else if (this.isSymbolicFont(pdfFontName)) {
+      this.ops.push(`(${escapePdfSymbolic(text)}) Tj`);
+    } else if (pdfSymbolRuns.test(text)) {
+      // Changing fonts within the text object preserves the current baseline
+      // and lets PDF advance the position across symbols and ordinary text.
+      const symbolFontRes = this.getFontResName("Symbol");
+      for (const run of text.split(pdfSymbolRuns)) {
+        if (!run) continue;
+        if (pdfSymbolBytes.has(run[0])) {
+          const bytes = Array.from(run, symbol => pdfSymbolBytes.get(symbol)).join("");
+          this.ops.push(`/${symbolFontRes} ${pn(fontSize)} Tf`, `<${bytes}> Tj`);
+        } else {
+          this.ops.push(`/${fontRes} ${pn(fontSize)} Tf`, `(${escapePdfText(run)}) Tj`);
+        }
+      }
     } else {
-      this.ops.push(`(${escaped}) Tj`);
+      this.ops.push(`(${escapePdfText(text)}) Tj`);
     }
     this.ops.push("ET");
     this.ops.push("Q");

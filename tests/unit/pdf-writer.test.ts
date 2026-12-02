@@ -277,6 +277,32 @@ test.describe("PDF writer regressions", () => {
     expect(content).toMatch(/\bTz\b/);
   });
 
+  test("falls back to Adobe Symbol for characters outside WinAnsi within ordinary PDF text", async () => {
+    const pdf = await renderIR(
+      [
+        createTextNode("↓ A  → B  ↑ C  ← D", 4, "Arial", "bold"),
+        createTextNode("−6", 22, "Arial", "bold"),
+        createTextNode("∑Ω∞⇔ 50%", 40, "Arial", "bold"),
+      ],
+      new PDFWriter(),
+    );
+    await pdf.finalize();
+    const content = Buffer.from(pdf.toBytes()).toString("latin1");
+    const [regular, symbols] = ["Helvetica-Bold", "Symbol"].map(font => {
+      const number = content.match(new RegExp(`(\\d+) 0 obj\\s*<<[^>]*?/BaseFont /${font}\\b`))?.[1];
+      expect(number).toBeDefined();
+      return content.match(new RegExp(`/(F\\d+) ${number} 0 R`))?.[1];
+    });
+    expect(content.match(/BT\r?\n[^]*?ET/)?.[0]).toMatch(new RegExp(
+      `/${symbols} 12 Tf\\s+<af> Tj\\s+/${regular} 12 Tf\\s+\\( A  \\) Tj\\s+/${symbols} 12 Tf\\s+<ae> Tj`,
+    ));
+    for (const byte of ["ad", "ac"]) expect(content).toContain(`<${byte}> Tj`);
+    expect(content).toMatch(new RegExp(`/${symbols} 12 Tf\\s+<2d> Tj\\s+/${regular} 12 Tf\\s+\\(6\\) Tj`));
+    expect(content).toMatch(new RegExp(`/${symbols} 12 Tf\\s+<e557a5db> Tj\\s+/${regular} 12 Tf\\s+\\( 50%\\) Tj`));
+    expect(content).not.toContain("? A");
+    expect(content).not.toContain("?6");
+  });
+
   test("does not map Segoe UI Symbol fallback stacks to the Symbol font", async () => {
     const writer = new PDFWriter({ pageWidth: 60, pageHeight: 30 });
     const pdf = await renderIR([{
