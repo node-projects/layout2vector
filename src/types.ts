@@ -218,6 +218,12 @@ export type Options = {
    */
   svgToVector?: boolean;
   /**
+   * Preserve SVG <img> geometry under a rectangular overflow clip in the normal scroll viewport.
+   * Enable only for writers that honor rectangular clips on vector nodes, such as PDFWriter.
+   * Defaults to false.
+   */
+  vectorizeClippedSvgImages?: boolean;
+  /**
    * When true, native form controls are converted to synthetic IR nodes that
    * preserve their visible state or value (for example checkbox/radio state,
     * input values (including file names), select labels, and progress/meter

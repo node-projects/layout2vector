@@ -399,6 +399,40 @@ test.describe("Image Extraction", () => {
     expect(imageNodes.length).toBe(0);
   });
 
+  test("preserves partially clipped SVG images as vectors when rectangular clipping is enabled", async ({ page }) => {
+    await setupPage(page, `
+      <div style="overflow:hidden;width:120px;height:80px">
+        <img id="inside" src="${SVG_RECT_DATA_URL}" style="display:block;width:60px;height:30px">
+        <img id="cropped" src="${SVG_RECT_DATA_URL}" style="display:block;margin-left:90px;width:60px;height:30px">
+      </div>
+      <div style="overflow:hidden;border-radius:20px;width:120px;height:80px">
+        <img id="rounded" src="${SVG_RECT_DATA_URL}" style="display:block;width:60px;height:30px">
+      </div>`);
+
+    const extractImages = (vectorizeClippedSvgImages?: boolean) => page.evaluate(async (vectorizeClippedSvgImages) => {
+      const ir = await (window as any).__HC.extractIR(document.body, {
+        includeImages: true,
+        includeSourceMetadata: true,
+        vectorizeClippedSvgImages,
+      });
+      return ir.filter((node: any) => node.source?.originalType === "img");
+    }, vectorizeClippedSvgImages);
+
+    const byId = (images: any[], id: string) => images.find(node => node.source.id === id);
+    const defaults = await extractImages();
+    expect(byId(defaults, "inside")?.type).toBe("polygon");
+    expect(byId(defaults, "cropped")?.type).toBe("image");
+    expect(byId(defaults, "rounded")?.type).toBe("image");
+
+    const clipped = await extractImages(true);
+    expect(byId(clipped, "inside")?.type).toBe("polygon");
+    expect(byId(clipped, "cropped")).toMatchObject({
+      type: "polygon",
+      style: { clipBounds: { x: 90, y: 30, w: 30, h: 30, radius: 0 } },
+    });
+    expect(byId(clipped, "rounded")?.type).toBe("image");
+  });
+
   test("remaps compound SVG path subpaths into the image quad", async ({ page }) => {
     const SVG_COMPOUND_DATA_URL = "data:image/svg+xml," + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"><path fill="red" d="M5 5H25V15H5Z M40 5H60V15H40Z"/></svg>'

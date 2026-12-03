@@ -1337,14 +1337,35 @@ function isVisibleCssColor(color: string | undefined): color is string {
   return true;
 }
 
-function requiresRasterSvgImage(style: Style): boolean {
+function requiresRasterSvgImage(style: Style, imageQuad?: Quad, vectorClip?: Style["clipBounds"]): boolean {
   if (style.filter && style.filter !== "none") return true;
   if (style.mixBlendMode && style.mixBlendMode !== "normal") return true;
   if (style.mask && style.mask !== "none") return true;
   if (style.clipPath && style.clipPath !== "none") return true;
-  if (style.clipBounds) return true;
   if (style.clipQuads?.length) return true;
-  return false;
+  const clip = style.clipBounds;
+  if (!clip) return false;
+  if (vectorClip) return false;
+  // An enclosing rectangular overflow clip leaves the image untouched.
+  return !imageQuad || clip.radius !== 0 || (style.opacity ?? 1) !== 1
+    || !imageQuad.every(({ x, y }) =>
+      x >= clip.x && x <= clip.x + clip.w && y >= clip.y && y <= clip.y + clip.h);
+}
+
+function getSvgImageVectorClip(style: Style, quad: Quad): Style["clipBounds"] {
+  const clip = style.clipBounds;
+  if (!clip || clip.radius !== 0 || (style.opacity ?? 1) !== 1) return;
+
+  const [topLeft, topRight, bottomRight, bottomLeft] = quad;
+  if (topLeft.y !== topRight.y || bottomLeft.y !== bottomRight.y ||
+      topLeft.x !== bottomLeft.x || topRight.x !== bottomRight.x) return;
+
+  // SVG images have their own viewport clip, so intersect it with the overflow clip.
+  const x = Math.max(clip.x, Math.min(topLeft.x, bottomRight.x));
+  const y = Math.max(clip.y, Math.min(topLeft.y, bottomRight.y));
+  const right = Math.min(clip.x + clip.w, Math.max(topLeft.x, bottomRight.x));
+  const bottom = Math.min(clip.y + clip.h, Math.max(topLeft.y, bottomRight.y));
+  if (right > x && bottom > y) return { x, y, w: right - x, h: bottom - y, radius: 0 };
 }
 
 /**
@@ -1384,13 +1405,22 @@ export async function extractImageGeometry(
 
   // Keep SVG <img> elements as image layers when CSS effects or clipping need to
   // apply to the image as a single composited unit.
-  if (isSvgSource(src) && !objectFitPlan.sourceRect && !requiresRasterSvgImage(style)) {
-    const svgContent = extractSvgContent(src);
-    if (svgContent) {
-      const svgNodes = convertSvgToGeometry(svgContent, el, adjustedQuad, globalIndex, options);
-      if (svgNodes.length > 0) return svgNodes;
+  if (isSvgSource(src) && !objectFitPlan.sourceRect) {
+    const vectorClip = options.vectorizeClippedSvgImages && options.rootScrollBehavior !== "expand"
+      ? getSvgImageVectorClip(style, adjustedQuad)
+      : undefined;
+    if (!requiresRasterSvgImage(style, adjustedQuad, vectorClip)) {
+      const svgContent = extractSvgContent(src);
+      if (svgContent) {
+        const svgNodes = convertSvgToGeometry(svgContent, el, adjustedQuad, globalIndex, options);
+        if (svgNodes.length > 0) {
+          if (vectorClip) {
+            for (const node of svgNodes) node.style.clipBounds = vectorClip;
+          }
+          return svgNodes;
+        }
+      }
     }
-    // Fallback: rasterize SVG via canvas (below)
   }
 
   // Raster image: render to canvas at display size (scaled by imageScale) for consistent output

@@ -13,6 +13,7 @@
 - Low-level image helpers (`extractImageGeometry`, `extractBackgroundImage`, and the masked-image path) are now async and must not depend on `preloadImages()` for correctness; direct custom-pipeline calls should work on remote SVG/CSS image URLs without an explicit preload step.
 - Page-side remote image preloads should not use `credentials: "include"`; cross-origin SVG/image fetches in the browser context need default/same-origin credentials or ACAO `*` routes start failing and remote SVG fallback tests regress.
 - Asset waits must be bounded: image decode/fetch and video readiness can otherwise stall extraction indefinitely on ad-heavy pages. Prefer timeouts that skip the bad asset over waiting forever.
+- For PDF, `vectorizeClippedSvgImages` preserves eligible SVG image paths by intersecting the rectangular overflow clip with the image viewport. Keep it opt-in for writers that support clips on vector geometry.
 
 
 - Pixelated or tiny raster CSS background images need two protections in `renderBackgroundImage()`: disable canvas smoothing for the draw, and keep the output as PNG instead of JPEG. Nearest-neighbor drawing alone is not enough because JPEG re-encoding reintroduces blur at hard pixel edges.
