@@ -303,6 +303,19 @@ test.describe("PDF writer regressions", () => {
     expect(content).not.toContain("?6");
   });
 
+  test("maps supplementary embedded glyphs back to UTF-16 for PDF text extraction", async () => {
+    const fontPath = firstExisting([
+      "C:\\Windows\\Fonts\\seguiemj.ttf",
+      "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]);
+    test.skip(!fontPath, "No test font with supplementary symbols found.");
+    const font = fs.readFileSync(fontPath!);
+    const pdf = await renderIR([createTextNode("😀", 4, "Arial")], new PDFWriter({ defaultFont: font }));
+    await pdf.finalize();
+    const content = Buffer.from(pdf.toBytes()).toString("latin1");
+    expect(content).toMatch(/beginbfchar\r?\n<[0-9A-F]{4}> <D83DDE00>/);
+  });
+
   test("does not map Segoe UI Symbol fallback stacks to the Symbol font", async () => {
     const writer = new PDFWriter({ pageWidth: 60, pageHeight: 30 });
     const pdf = await renderIR([{

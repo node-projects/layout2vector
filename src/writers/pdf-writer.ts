@@ -2716,7 +2716,11 @@ export class PDFWriter implements Writer<PdfDocument> {
       lines.push(`${chunk.length} beginbfchar`);
       for (const gid of chunk) {
         const uni = gidToUnicode.get(gid)!;
-        lines.push(`<${gid.toString(16).padStart(4, "0").toUpperCase()}> <${uni.toString(16).padStart(4, "0").toUpperCase()}>`);
+        // CMap destinations use UTF-16BE, including surrogate pairs.
+        const utf16 = String.fromCodePoint(uni).split("")
+          .map(unit => unit.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase())
+          .join("");
+        lines.push(`<${gid.toString(16).padStart(4, "0").toUpperCase()}> <${utf16}>`);
       }
       lines.push("endbfchar");
     }
