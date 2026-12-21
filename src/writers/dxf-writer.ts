@@ -173,7 +173,7 @@ export class DXFWriter implements Writer<string> {
       hasBoundary = true;
     }
     if (!hasBoundary) return;
-    this.dxf.addHatch(
+    target.addHatch(
       boundary,
       Pattern({ name: PredefinedPatterns.SOLID }),
       { trueColor: String(fillColor) },

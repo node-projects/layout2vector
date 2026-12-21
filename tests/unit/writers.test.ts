@@ -10,7 +10,7 @@ import { HTMLWriter } from "../../src/writers/html-writer.js";
 import { PDFWriter } from "../../src/writers/pdf-writer.js";
 import { SVGWriter } from "../../src/writers/svg-writer.js";
 import type { IRNode } from "../../src/types.js";
-import { CadUtils, DwgReader, DxfReader, TextEntity, Hatch } from "@node-projects/acad-ts";
+import { CadUtils, DwgReader, DxfReader, TextEntity, Hatch, Insert } from "@node-projects/acad-ts";
 
 const EMR_COMMENT = 0x0046;
 const EMR_CREATEBRUSHINDIRECT = 0x0027;
@@ -1079,11 +1079,13 @@ for (const format of ['dxf', 'acad', 'dwg'] as const) {
     const bytes = typeof output === 'string' ? new TextEncoder().encode(output) : output as Uint8Array;
     const doc = format === 'dwg' ? DwgReader.readFromStream(bytes.slice().buffer) : DxfReader.readFromStream(bytes);
     const entities = Array.from(doc.modelSpace!.entities);
-    const allEntities = Array.from(doc.blockRecords!).flatMap(block => Array.from(block.entities));
+    const inserts = entities.filter(entity => entity instanceof Insert);
+    expect(inserts).toHaveLength(1);
+    expect(entities.some(entity => entity instanceof Hatch)).toBe(false);
+    const icon = Array.from(inserts[0].block!.entities);
     const text = entities.find(entity => entity instanceof TextEntity) as TextEntity;
     expect(text.value).toBe('Lagerhäuser → − \uF078'); expect(text.style.filename.toLowerCase()).toBe('wingding.ttf');
-    expect(allEntities.filter(entity => entity instanceof Hatch).map(entity => entity.color.getRgb())).toEqual([[220,40,15],[255,255,255]]);
-    expect(entities.filter(entity => entity.objectName === 'INSERT')).toHaveLength(1);
+    expect(icon.filter(entity => entity instanceof Hatch).map(entity => entity.color.getRgb())).toEqual([[220,40,15],[255,255,255]]);
     if(format === 'dxf') expect((writer as DXFWriter).imageFiles.size).toBe(0);
   });
 }
