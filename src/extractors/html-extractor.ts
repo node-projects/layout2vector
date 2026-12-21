@@ -302,7 +302,24 @@ function getMultilineTextAlign(textAlign: string | undefined, lineIndex: number,
  * This correctly handles CSS transforms — each quad is properly rotated.
  */
 function getTextNodeQuads(textNode: Text): Quad[] {
-  return getNodeQuads(textNode, "border");
+  const quads = getNodeQuads(textNode, "border");
+  if (quads.length !== 1 || textNode.ownerDocument.defaultView !== window.top) return quads;
+
+  // At 45 degrees the axis-aligned bounds cannot distinguish the local
+  // width and height. Some polyfills preserve the angle but lose the
+  // inline offset. The center of a single fragment is still measurable.
+  const [a, b, c] = quads[0];
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  if (!dx || Math.abs(dx - dy) > 1e-6) return quads;
+  const range = textNode.ownerDocument.createRange();
+  range.selectNodeContents(textNode);
+  const rects = range.getClientRects();
+  if (rects.length !== 1) return quads;
+  const rect = rects[0];
+  const x = (rect.left + rect.right - a.x - c.x) / 2;
+  const y = (rect.top + rect.bottom - a.y - c.y) / 2;
+  return [quads[0].map(p => ({ x: p.x + x, y: p.y + y })) as Quad];
 }
 
 function getPrelaidTextStyle(style: Style): Style {
