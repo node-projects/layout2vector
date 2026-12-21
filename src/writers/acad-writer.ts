@@ -473,8 +473,12 @@ export class AcadDXFWriter implements Writer<Uint8Array> {
   async end(): Promise<Uint8Array> {
     await ensureAcadLoaded();
     const doc = await this.builder.end();
-    for (const entity of doc.modelSpace!.entities) {
-      if (entity instanceof TextEntity!) entity.value = cadUnicodeText(entity.value);
+    if (doc.header!.version >= ACadVersion!.AC1021) {
+      doc.header!.codePage = "UTF-8";
+    } else {
+      for (const entity of doc.modelSpace!.entities) {
+        if (entity instanceof TextEntity!) entity.value = cadUnicodeText(entity.value);
+      }
     }
     return writeAcadDxfBytes(doc);
   }

@@ -271,7 +271,7 @@ type DXFWriterOptions = {
 new DXFWriter(options?: DXFWriterOptions)
 ```
 
-Produces an ASCII-safe DXF string with standard Unicode escapes via `@tarikjabiri/dxf`. The `maxY` parameter (default 1000) is used to flip the Y axis (browser Y-down → DXF Y-up).
+Produces a DXF string for UTF-8 saving via `@tarikjabiri/dxf`. The `maxY` parameter (default 1000) is used to flip the Y axis (browser Y-down → DXF Y-up).
 
 - Polygons → closed `LWPOLYLINE` entities with optional solid `HATCH` fills
 - Polylines → `LWPOLYLINE` entities (open or closed)
@@ -320,7 +320,7 @@ type AcadDXFWriterOptions = {
 new AcadDXFWriter(options?: AcadDXFWriterOptions)
 ```
 
-An alternative DXF writer that uses `@node-projects/acad-ts` instead of `@tarikjabiri/dxf`. Produces a `Uint8Array` containing ASCII DXF bytes with standard Unicode escapes and the same entity types, font styles, and raster-icon fallback as `DWGWriter`:
+An alternative DXF writer that uses `@node-projects/acad-ts` instead of `@tarikjabiri/dxf`. Produces a `Uint8Array` containing UTF-8 DXF bytes (Unicode escapes for versions before AC1021) and the same entity types, font styles, and raster-icon fallback as `DWGWriter`:
 
 - Polygons → closed `LWPOLYLINE` entities with optional solid `HATCH` fill
 - Polylines → `LWPOLYLINE` entities (open or closed)
