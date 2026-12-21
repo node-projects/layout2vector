@@ -56,6 +56,6 @@ export function cadUnicodeText(value: string): string {
 }
 
 export function cadFontFilename(family: string): string {
-  const files: Record<string, string> = { Wingdings: 'wingding', 'Segoe UI': 'segoeui', 'Segoe UI Symbol': 'seguisym', ArialMT: 'arial' };
+  const files: Record<string, string> = { Wingdings: 'wingding', 'Times New Roman': 'times', 'Segoe UI': 'segoeui', 'Segoe UI Symbol': 'seguisym', ArialMT: 'arial' };
   return (files[family] ?? family) + '.ttf';
 }

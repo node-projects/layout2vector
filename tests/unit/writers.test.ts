@@ -1077,6 +1077,9 @@ for (const format of ['dxf', 'acad', 'dwg'] as const) {
     const writer = format === 'dxf' ? new DXFWriter({maxY:100,vectorImages:true}) : format === 'acad' ? new AcadDXFWriter({maxY:100}) : new DWGWriter({maxY:100});
     const output = await renderIR(ir, writer as any);
     const bytes = typeof output === 'string' ? new TextEncoder().encode(output) : output as Uint8Array;
+    if (format !== 'dwg') {
+      expect(new TextDecoder('utf-8', { fatal: true }).decode(bytes)).toContain('Lagerhäuser → − \uF078');
+    }
     const doc = format === 'dwg' ? DwgReader.readFromStream(bytes.slice().buffer) : DxfReader.readFromStream(bytes);
     const entities = Array.from(doc.modelSpace!.entities);
     const inserts = entities.filter(entity => entity instanceof Insert);

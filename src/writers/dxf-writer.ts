@@ -36,7 +36,7 @@ async function ensureDxfLoaded() {
   }
 }
 import type { Point, Quad, Style, Writer } from "../types.js";
-import { cadImageRectangles, cadImageQuad, cadUnicodeText, cadFontFilename } from "./shared/cad-image.js";
+import { cadImageRectangles, cadImageQuad, cadFontFilename } from "./shared/cad-image.js";
 import { roundedQuadPath } from "../geometry.js";
 import { normalizeWhitespaceAwareText } from "../shared/text-whitespace.js";
 import { cssColorToTrueColor } from "./shared/css-color.js";
@@ -132,6 +132,7 @@ export class DXFWriter implements Writer<string> {
   async begin(): Promise<void> {
     await ensureDxfLoaded();
     this.dxf = new DxfWriter!();
+    this.dxf.setVariable("$DWGCODEPAGE", { 3: "UTF-8" });
     this.imageCounter = 0;
     this.imageFiles.clear();
     this.imageBlocks.clear();
@@ -437,7 +438,7 @@ export class DXFWriter implements Writer<string> {
   }
 
   async end(): Promise<string> {
-    return cadUnicodeText(this.dxf.stringify());
+    return this.dxf.stringify();
   }
 
   /** Flip Y coordinate for DXF (Y-up) coordinate system. */

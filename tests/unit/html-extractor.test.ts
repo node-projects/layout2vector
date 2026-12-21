@@ -24,6 +24,24 @@ test.describe("HTML Geometry Extraction", () => {
     expect(bl.y - tl.y).toBeCloseTo(50, 0);
   });
 
+  test("centers a diagonal label when polyfilled text quads lose the inline offset", async ({ page }) => {
+    await setupPage(page, '<body style="margin:0"><div id="target" style="position:absolute;left:100px;top:80px;transform:rotate(-45deg)">Label</div></body>');
+    const delta = await page.evaluate(async () => {
+      const el = document.getElementById("target")!;
+      const text = el.firstChild as Text;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const rect = range.getBoundingClientRect();
+      Object.defineProperty(text, "getBoxQuads", { value: () => [
+        new DOMQuad(new DOMPoint(100, 80), new DOMPoint(125, 55), new DOMPoint(136, 66), new DOMPoint(111, 91))
+      ] });
+      const ir = await (window as any).__HC.extractIR(document.body, { includeText: true });
+      const [a, , c] = ir.find((n: any) => n.type === "text").quad;
+      return Math.hypot(a.x + c.x - rect.left - rect.right, a.y + c.y - rect.top - rect.bottom) / 2;
+    });
+    expect(delta).toBeLessThan(0.1);
+  });
+
   test("extracts text node geometry", async ({ page }) => {
     await setupPage(
       page,
